@@ -1,6 +1,6 @@
-# Contributing to ABAG Multi-Model AI Chat Platform
+# Contributing to Nexus LLM Workbench
 
-Thank you for your interest in improving **ABAG Multi-Model AI Chat Platform**! Contributions, bug reports, documentation enhancements, and pull requests are welcome.
+Thank you for your interest in improving **Nexus LLM Workbench**! Contributions, bug reports, documentation enhancements, and pull requests are welcome.
 
 ## How to Contribute
 

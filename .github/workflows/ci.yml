@@ -1,4 +1,4 @@
-name: CI — Security Guard & Dependency Integrity
+name: CI — Strict TypeCheck, Next.js Build, Tests & Secret Guard
 
 on:
   push:
@@ -19,9 +19,7 @@ jobs:
       - name: Secret & Privacy Guard
         run: |
           python3 - <<'EOF'
-          import json, pathlib, re, sys
-          json.loads(pathlib.Path("package.json").read_text(encoding="utf-8"))
-          json.loads(pathlib.Path("tsconfig.json").read_text(encoding="utf-8"))
+          import pathlib, re, sys
           bad = re.compile(r"(xai-[A-Za-z0-9_-]{12,}|sk-ant-[A-Za-z0-9_-]{12,}|AIza[0-9A-Za-z_-]{30,}|C:\\Users\\progr)", re.I)
           for p in pathlib.Path(".").rglob("*"):
               if not p.is_file() or ".git" in p.parts or "node_modules" in p.parts:
@@ -32,7 +30,7 @@ jobs:
               if bad.search(txt):
                   print(f"SECRET VIOLATION in {p}")
                   sys.exit(1)
-          print("Zero secrets or private paths detected; package.json & tsconfig.json valid.")
+          print("Zero secrets or private paths detected.")
           EOF
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -41,8 +39,9 @@ jobs:
           cache: "npm"
       - name: Install dependencies
         run: npm ci
-      - name: Verify core entrypoints & API routes exist
-        run: |
-          test -f src/app/page.tsx
-          test -f src/app/layout.tsx
-          test -f src/services/grok4-xai-service.ts
+      - name: Strict TypeScript check
+        run: npm run typecheck
+      - name: Run unit tests
+        run: npm test
+      - name: Production Next.js build
+        run: npm run build

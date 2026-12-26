@@ -1,54 +1,76 @@
 <div align="center">
 
-# ABAG — Multi-Model AI Chat Platform
+# Nexus LLM Workbench v2.0
 
-**Modern Next.js 15 + React 19 + Tailwind CSS v4 AI chat interface with xAI Grok & Anthropic Claude integration, streaming responses, and clean service-layer architecture.**
+**Multi-model AI chat studio & side-by-side LLM Arena built with Next.js 15, React 19, TypeScript (strict), Tailwind CSS v4, true Server-Sent Events (SSE) streaming, live token/cost telemetry, and zero-key Sandbox Mode.**
 
-[![CI Build](https://github.com/hafizbasem/abag-ai-chat/actions/workflows/ci.yml/badge.svg)](https://github.com/hafizbasem/abag-ai-chat/actions/workflows/ci.yml)
+[![CI Build & Tests](https://github.com/hafizbasem/nexus-llm-workbench/actions/workflows/ci.yml/badge.svg)](https://github.com/hafizbasem/nexus-llm-workbench/actions/workflows/ci.yml)
 [![Next.js 15](https://img.shields.io/badge/Next.js-15-000000?style=for-the-badge&logo=nextdotjs&logoColor=white)](https://nextjs.org/)
 [![React 19](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![TypeScript Strict](https://img.shields.io/badge/TypeScript-Strict-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Docker Ready](https://img.shields.io/badge/Docker-Standalone-2496ED?style=for-the-badge&logo=docker&logoColor=white)](Dockerfile)
 [![License: MIT](https://img.shields.io/badge/License-MIT-22C55E?style=for-the-badge)](LICENSE)
 
 </div>
 
 ---
 
-## Overview
+## Key Features
 
-**ABAG AI Chat** is a lightweight, full-stack Next.js 15 (App Router + Turbopack) conversational AI platform designed for pluggable LLM providers (`xAI Grok` and `Anthropic Claude`), clean TypeScript service abstractions, and environment-driven API key management.
+| Feature | Details |
+| :--- | :--- |
+| **True SSE Streaming Multi-Provider Router** | Unified `/api/chat` streaming adapter supporting **OpenRouter**, **xAI Grok**, **Anthropic Claude**, and **OpenAI** over native `text/event-stream` |
+| **Side-by-Side Model Arena** | Stream two models in parallel on the exact same prompt, compare **TTFT latency**, **tokens/sec**, and **USD cost**, and vote on the winner |
+| **Zero-Key Sandbox Mode** | Works immediately out of the box with built-in streaming simulation models — no API key needed to evaluate the UI, Arena, or telemetry |
+| **8 Engineered System Prompt Presets** | Instant switching between Systems Architect, Staff Code Reviewer, AppSec Auditor, Pure-Rust Engineer, SQL Optimizer, Deep Researcher, Tech Writer & General |
+| **Live Token & Cost Telemetry** | Per-turn prompt/completion token counts, time-to-first-token (`TTFT`), throughput (`tok/s`), and real model-priced USD cost estimation |
+| **Conversation Management & Portability** | Local persistence, instant `Ctrl+K` search, `.md` Markdown export, and full `.json` backup/restore |
+| **Production Infrastructure** | Strict TypeScript (`tsc --noEmit`), standalone multi-stage `Dockerfile`, `docker-compose.yml`, `/api/health`, `/api/models`, and automated GitHub Actions CI |
 
-### Features
+---
 
-- **Next.js 15 + React 19 + Tailwind CSS v4:** Modern App Router setup with fast Turbopack dev builds.
-- **Modular LLM Service Layer (`src/services/`):** Clean provider abstraction reading credentials strictly from server-side environment variables (`XAI_API_KEY`, `ANTHROPIC_API_KEY`).
-- **Zero Hardcoded Secrets:** All keys are injected via `.env.local` (gitignored); see [`.env.example`](.env.example).
+## Architecture
+
+```mermaid
+flowchart LR
+    UI["React 19 Workbench<br/>(Single Chat & Side-by-Side Arena)"] -->|POST /api/chat| SSE["Next.js 15 SSE Stream Router"]
+    SSE -->|OPENROUTER_API_KEY| OR["OpenRouter"]
+    SSE -->|XAI_API_KEY| XAI["xAI Grok"]
+    SSE -->|ANTHROPIC_API_KEY| ANT["Anthropic Claude"]
+    SSE -->|OPENAI_API_KEY| OAI["OpenAI"]
+    SSE -->|No key set| SB["Built-in Sandbox Simulator"]
+    UI -->|GET /api/health| H["Provider Readiness API"]
+```
 
 ---
 
 ## Quick Start
 
 ```bash
-git clone https://github.com/hafizbasem/abag-ai-chat.git
-cd abag-ai-chat
+git clone https://github.com/hafizbasem/nexus-llm-workbench.git
+cd nexus-llm-workbench
 npm ci
-cp .env.example .env.local
-```
-
-Add your API keys in `.env.local`:
-
-```env
-XAI_API_KEY=your_xai_api_key_here
-ANTHROPIC_API_KEY=your_anthropic_api_key_here
-```
-
-Start the development server:
-
-```bash
+cp .env.example .env.local   # Optional: add provider keys, or run immediately in Sandbox Mode
 npm run dev
 ```
 
-Visit [http://localhost:3000](http://localhost:3000).
+Open [http://localhost:3000](http://localhost:3000).
+
+### Docker Deployment
+
+```bash
+docker compose up --build
+```
+
+---
+
+## Verification
+
+```bash
+npm run typecheck   # Strict tsc --noEmit
+npm test            # Node native test runner
+npm run build       # Production Next.js standalone build
+```
 
 ---
 

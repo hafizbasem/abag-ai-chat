@@ -2,14 +2,14 @@
 
 ## Supported Versions
 
-The latest commit on the main branch of **ABAG Multi-Model AI Chat Platform** receives active security updates.
+The latest commit on the main branch of **Nexus LLM Workbench** receives active security updates.
 
 ## Reporting a Vulnerability
 
 Please **do not** disclose security vulnerabilities, exposed credentials, or privacy issues in public GitHub issues.
 
 Instead, report them privately via **GitHub Security Advisories**:
-- https://github.com/hafizbasem/abag-ai-chat/security/advisories/new
+- https://github.com/hafizbasem/nexus-llm-workbench/security/advisories/new
 
 Include:
 1. A concise description of the issue and potential impact.

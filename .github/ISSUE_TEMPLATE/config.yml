@@ -1,5 +1,5 @@
 blank_issues_enabled: false
 contact_links:
   - name: Security Vulnerability Report
-    url: https://github.com/hafizbasem/abag-ai-chat/security/advisories/new
+    url: https://github.com/hafizbasem/nexus-llm-workbench/security/advisories/new
     about: Privately report security or privacy concerns
