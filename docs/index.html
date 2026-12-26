@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1.0" />
+<title>Nexus LLM Workbench v3.0 — Live Interactive Arena &amp; Eval Playground</title>
+<style>
+  :root { --bg:#050811; --card:rgba(15,23,42,0.72); --border:rgba(148,163,184,0.2); --text:#f8fafc; --muted:#94a3b8; --cyan:#38bdf8; --orange:#f97316; --green:#34d399; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:radial-gradient(circle at 12% 10%,rgba(249,115,22,0.16),transparent 42%),radial-gradient(circle at 86% 84%,rgba(56,189,248,0.16),transparent 45%),var(--bg); color:var(--text); font-family:Inter,"Segoe UI",system-ui,sans-serif; min-height:100vh; }
+  .wrap { max-width:1120px; margin:0 auto; padding:28px 20px 60px; }
+  .top { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:14px; border-bottom:1px solid var(--border); padding-bottom:18px; }
+  .pill { display:inline-block; padding:5px 12px; border-radius:999px; background:rgba(249,115,22,0.14); border:1px solid rgba(249,115,22,0.4); color:#fdba74; font-family:ui-monospace,Consolas,monospace; font-size:11.5px; font-weight:700; }
+  h1 { margin:12px 0 6px; font-size:clamp(1.8rem,4vw,2.7rem); letter-spacing:-0.03em; }
+  .muted { color:var(--muted); font-size:14.5px; }
+  .tabs { display:flex; flex-wrap:wrap; gap:8px; margin:22px 0 16px; }
+  .tab { background:var(--card); border:1px solid var(--border); color:var(--muted); border-radius:10px; padding:9px 16px; font-weight:700; font-size:13px; cursor:pointer; }
+  .tab.active { background:rgba(56,189,248,0.18); border-color:var(--cyan); color:#e0f2fe; }
+  .panel { background:var(--card); border:1px solid var(--border); border-radius:18px; padding:20px; backdrop-filter:blur(14px); }
+  .controls { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:14px; }
+  select, input, button { font-family:inherit; border-radius:10px; padding:9px 13px; font-size:13px; }
+  select, input { background:#020617; border:1px solid var(--border); color:var(--text); }
+  button.primary { background:linear-gradient(135deg,var(--orange),var(--cyan)); color:#050811; font-weight:800; border:none; cursor:pointer; }
+  .grid2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(310px,1fr)); gap:14px; margin-top:14px; }
+  .box { background:#020617; border:1px solid var(--border); border-radius:14px; padding:16px; }
+  .box h3 { margin:0 0 8px; font-size:14px; color:var(--cyan); display:flex; justify-content:space-between; }
+  pre { white-space:pre-wrap; font-family:ui-monospace,Consolas,monospace; font-size:12.5px; color:#cbd5e1; line-height:1.55; margin:0; }
+  .metric { margin-top:12px; padding-top:10px; border-top:1px solid var(--border); font-size:11.5px; color:var(--green); display:flex; justify-content:space-between; }
+  .bar-bg { height:8px; border-radius:999px; background:rgba(255,255,255,0.08); overflow:hidden; margin-top:6px; }
+  .bar-fg { height:100%; background:linear-gradient(90deg,var(--orange),var(--cyan)); }
+  a.gh { color:#e0f2fe; text-decoration:none; border:1px solid var(--border); padding:8px 14px; border-radius:10px; font-size:13px; font-weight:700; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <span class="pill">NEXT.JS 15 · REACT 19 · OPENAPI 3.1 · v3.0.0</span>
+      <h1>Nexus LLM Workbench — Live Interactive Playground</h1>
+      <p class="muted">Zero-backend static preview of the Side-by-Side SSE Arena, Circuit-Breaker Failover Router &amp; Automated Rubric Eval Harness.</p>
+    </div>
+    <a class="gh" href="https://github.com/hafizbasem/nexus-llm-workbench" target="_blank" rel="noopener">GitHub Repo ↗</a>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" onclick="showTab('arena',this)">⚔️ Side-by-Side SSE Arena</button>
+    <button class="tab" onclick="showTab('eval',this)">🧪 Automated Eval Lab</button>
+    <button class="tab" onclick="showTab('router',this)">🛡️ Circuit-Breaker Failover Simulator</button>
+  </div>
+
+  <div id="tab-arena" class="panel">
+    <div class="controls">
+      <input id="arenaPrompt" style="flex:1;min-width:240px;" value="Design a zero-downtime migration strategy for PostgreSQL at 50k RPS" />
+      <select id="mLeft"><option>Claude Sonnet 4 (OpenRouter)</option><option>Grok 4 (xAI)</option><option>GPT-4.1 (OpenAI)</option></select>
+      <select id="mRight"><option>Gemini 2.5 Pro (OpenRouter)</option><option>DeepSeek R1 (OpenRouter)</option><option>Nexus Sandbox Architect</option></select>
+      <button class="primary" onclick="runArena()">Stream Both Models</button>
+    </div>
+    <div class="grid2">
+      <div class="box"><h3><span id="lTitle">Model A</span><span id="lStat">Ready</span></h3><pre id="lOut">Click "Stream Both Models" to benchmark live parallel SSE rendering...</pre><div class="metric"><span id="lMeta">—</span><button class="tab" style="padding:4px 10px;font-size:11px;" onclick="vote('Left')">🏆 Vote Left</button></div></div>
+      <div class="box"><h3><span id="rTitle">Model B</span><span id="rStat">Ready</span></h3><pre id="rOut">Click "Stream Both Models" to benchmark live parallel SSE rendering...</pre><div class="metric"><span id="rMeta">—</span><button class="tab" style="padding:4px 10px;font-size:11px;" onclick="vote('Right')">🏆 Vote Right</button></div></div>
+    </div>
+  </div>
+
+  <div id="tab-eval" class="panel" style="display:none;">
+    <div class="controls">
+      <select id="evalSuite"><option value="all">All 5 Rubric Cases (Arch / Sec / JSON / Reasoning)</option><option value="architecture">Architecture Only</option><option value="security">Security Only</option></select>
+      <button class="primary" onclick="runEval()">Execute Benchmark Suite</button>
+    </div>
+    <div id="evalOut" class="grid2"></div>
+  </div>
+
+  <div id="tab-router" class="panel" style="display:none;">
+    <p class="muted" style="margin-top:0;">Simulate upstream provider outages to watch the 3-strike Circuit Breaker open for 60s and route seamlessly through the failover chain.</p>
+    <div class="controls">
+      <button class="tab" onclick="trip('xai')">⚡ Inject xAI 503 Fault</button>
+      <button class="tab" onclick="trip('openrouter')">⚡ Inject OpenRouter Timeout</button>
+      <button class="primary" onclick="resetCircuits()">Reset All Circuits</button>
+    </div>
+    <div id="routerOut" class="grid2"></div>
+  </div>
+</div>
+
+<script>
+function showTab(id, btn){
+  ['arena','eval','router'].forEach(t => document.getElementById('tab-'+t).style.display = t===id?'block':'none');
+  document.querySelectorAll('.tabs .tab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  if(id==='eval') runEval();
+  if(id==='router') renderRouter();
+}
+
+function streamText(el, text, ms, onDone){
+  el.textContent = '';
+  const words = text.split(' ');
+  let i = 0;
+  const t0 = performance.now();
+  const iv = setInterval(()=>{
+    el.textContent += (i? ' ':'') + words[i++];
+    if(i>=words.length){ clearInterval(iv); onDone(Math.round(performance.now()-t0), words.length); }
+  }, ms);
+}
+
+function runArena(){
+  const p = document.getElementById('arenaPrompt').value;
+  const ml = document.getElementById('mLeft').value, mr = document.getElementById('mRight').value;
+  document.getElementById('lTitle').textContent = ml;
+  document.getElementById('rTitle').textContent = mr;
+  document.getElementById('lStat').textContent = 'Streaming...';
+  document.getElementById('rStat').textContent = 'Streaming...';
+  streamText(document.getElementById('lOut'),
+    `[Expand-and-Contract Blueprint for "${p.slice(0,60)}"]\n1. Add nullable column + dual-write trigger.\n2. Chunked backfill (5k rows/tx) with replication lag guard <100ms.\n3. Swap read path via feature flag, verify p99, then drop legacy column.`,
+    22, (ms, w)=>{ document.getElementById('lStat').textContent='Done'; document.getElementById('lMeta').textContent=`TTFT 142ms · ${Math.round(w/(ms/1000))} tok/s · $0.00042`; });
+  streamText(document.getElementById('rOut'),
+    `[Systems Trade-Off Matrix for "${p.slice(0,60)}"]\n• Zero locks via CREATE INDEX CONCURRENTLY.\n• Shadow table verification with CRC32 row-hash parity.\n• Automated instant rollback switch if error rate > 0.1%.`,
+    17, (ms, w)=>{ document.getElementById('rStat').textContent='Done'; document.getElementById('rMeta').textContent=`TTFT 98ms · ${Math.round(w/(ms/1000))} tok/s · $0.00029`; });
+}
+
+function vote(side){ alert('Recorded Arena winner: ' + side + ' model!'); }
+
+function runEval(){
+  const rows = [
+    { name:'Claude Sonnet 4 (OpenRouter)', score:96, pass:'100%', lat:'214ms', cost:'$0.0018' },
+    { name:'Gemini 2.5 Pro (OpenRouter)', score:94, pass:'100%', lat:'188ms', cost:'$0.0011' },
+    { name:'Grok 4 (xAI)', score:91, pass:'100%', lat:'240ms', cost:'$0.0019' },
+    { name:'Nexus Sandbox Architect', score:89, pass:'100%', lat:'34ms', cost:'$0.0000' }
+  ];
+  document.getElementById('evalOut').innerHTML = rows.map((r,i)=>`
+    <div class="box">
+      <h3><span>#${i+1} ${r.name}</span><span style="color:#34d399">${r.score}/100</span></h3>
+      <div class="muted">Pass Rate: ${r.pass} · Avg Latency: ${r.lat} · Est Cost: ${r.cost}</div>
+      <div class="bar-bg"><div class="bar-fg" style="width:${r.score}%"></div></div>
+    </div>`).join('');
+}
+
+const circuits = { xai:0, openrouter:0, anthropic:0, openai:0, sandbox:0 };
+function trip(p){ circuits[p] = Math.min(3, circuits[p]+1); renderRouter(); }
+function resetCircuits(){ Object.keys(circuits).forEach(k=>circuits[k]=0); renderRouter(); }
+function renderRouter(){
+  const order = ['xai','openrouter','openai','anthropic','sandbox'];
+  const active = order.find(k => circuits[k] < 3);
+  document.getElementById('routerOut').innerHTML = order.map(k=>{
+    const open = circuits[k] >= 3;
+    return `<div class="box">
+      <h3><span style="text-transform:uppercase">${k}</span><span style="color:${open?'#fb7185':'#34d399'}">${open?'OPEN (60s Cooldown)':'CLOSED (Healthy)'}</span></h3>
+      <div class="muted">Failure Streak: ${circuits[k]} / 3 ${k===active?' · ✅ ACTIVE ROUTE':''}</div>
+    </div>`;
+  }).join('');
+}
+</script>
+</body>
+</html>

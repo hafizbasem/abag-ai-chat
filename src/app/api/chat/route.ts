@@ -1,5 +1,10 @@
 import { NextRequest } from "next/server";
-import { findModel, type ModelSpec } from "@/lib/models";
+import { findModel, type ModelSpec, type ProviderId } from "@/lib/models";
+import {
+  recordProviderFailure,
+  recordProviderSuccess,
+  resolveFailoverChain,
+} from "@/lib/router";
 import { computeTokensPerSecond, estimateCostUsd, estimateTokens } from "@/lib/telemetry";
 
 export const runtime = "nodejs";
@@ -21,39 +26,46 @@ function encodeSse(event: string, data: unknown): Uint8Array {
   return new TextEncoder().encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
 }
 
-function buildSandboxResponse(prompt: string, model: ModelSpec, systemPrompt: string): string {
-  const shortPrompt = prompt.trim().slice(0, 160) || "empty prompt";
+function buildSandboxResponse(
+  prompt: string,
+  model: ModelSpec,
+  systemPrompt: string,
+  failoverNote?: string
+): string {
+  const shortPrompt = prompt.trim().slice(0, 180) || "empty prompt";
+  const prefix = failoverNote ? `> ⚡ **Failover Notice:** ${failoverNote}\n\n` : "";
+
   if (model.id.includes("architect")) {
     return [
-      `### Architectural Analysis (\`${model.label}\`)`,
+      `${prefix}### Architectural Blueprint (\`${model.label}\`)`,
       "",
-      `Analyzed request: **"${shortPrompt}"**`,
+      `Analyzed prompt: **"${shortPrompt}"**`,
       "",
-      "1. **System Boundary & Modularity:** Isolate provider adapters behind a typed streaming interface so swapping OpenRouter, xAI, OpenAI, or Anthropic never leaks provider-specific JSON into UI state.",
-      "2. **Observability & Cost Control:** Compute TTFT, throughput (`tok/s`), and per-turn USD estimates on every stream completion event.",
-      "3. **Security Hygiene:** Keep all API keys strictly in server-side environment variables (`.env.local`), never bundled into client assets.",
+      "1. **Resilient Multi-Provider Routing:** Requests resolve through a 3-strike Circuit-Breaker failover chain (`src/lib/router.ts`) with 60s automatic recovery.",
+      "2. **Streaming SSE Telemetry:** Emits granular `delta` chunks plus final `TTFT`, `tok/s`, and exact per-million-token USD pricing.",
+      "3. **Zero-Trust Secret Boundary:** Provider tokens stay strictly inside Node.js route handlers (`process.env.*`) and are never serialized to client bundles.",
       "",
       "```ts",
-      "export interface StreamChunk { delta: string; ttftMs?: number; }",
+      "const chain = resolveFailoverChain(model.provider, configuredProviders);",
+      "// Automatic fallback preserves streaming UX even during upstream outages",
       "```",
       "",
-      `> *Active system profile:* \`${systemPrompt.slice(0, 72)}...\``,
-      "> *Tip:* Add `OPENROUTER_API_KEY`, `XAI_API_KEY`, `ANTHROPIC_API_KEY`, or `OPENAI_API_KEY` in `.env.local` to stream live frontier models.",
+      `> *Active system profile:* \`${systemPrompt.slice(0, 80)}...\``,
     ].join("\n");
   }
 
   return [
-    `### Fast Response (\`${model.label}\`)`,
+    `${prefix}### Rapid Engineering Synthesis (\`${model.label}\`)`,
     "",
-    `Received: **"${shortPrompt}"**`,
+    `Prompt: **"${shortPrompt}"**`,
     "",
-    "- **Streaming SSE Pipeline:** Active and emitting live token chunks over `text/event-stream`.",
-    "- **Arena Ready:** Switch to **Arena Mode** in the top bar to benchmark two models side-by-side on latency, throughput, and output quality.",
-    "- **Zero-Key Sandbox Mode:** Running deterministically offline with zero external credentials required.",
+    "- **Streaming Pipeline:** Live `text/event-stream` over Web `ReadableStream`.",
+    "- **Eval Lab & Arena:** Switch tabs above to benchmark models side-by-side or run automated rubric evaluations (`/api/eval`).",
+    "- **Prompt Variables:** Use `{{variable}}` anywhere in the composer to generate instant parameterized inputs.",
     "",
     "```bash",
-    "# Enable live providers in .env.local",
-    "OPENROUTER_API_KEY=sk-or-...",
+    "# Inspect live OpenAPI 3.1 schema",
+    "curl http://localhost:3000/api/openapi | jq .paths",
     "```",
   ].join("\n");
 }
@@ -86,7 +98,7 @@ async function streamOpenAiCompatible(
 
   if (!res.ok || !res.body) {
     const errText = await res.text().catch(() => res.statusText);
-    throw new Error(`Upstream provider error (${res.status}): ${errText.slice(0, 240)}`);
+    throw new Error(`Upstream error (${res.status}): ${errText.slice(0, 200)}`);
   }
 
   const reader = res.body.getReader();
@@ -146,7 +158,7 @@ async function streamAnthropic(
 
   if (!res.ok || !res.body) {
     const errText = await res.text().catch(() => res.statusText);
-    throw new Error(`Anthropic API error (${res.status}): ${errText.slice(0, 240)}`);
+    throw new Error(`Anthropic API error (${res.status}): ${errText.slice(0, 200)}`);
   }
 
   const reader = res.body.getReader();
@@ -203,12 +215,24 @@ export async function POST(req: NextRequest) {
   ];
   const promptTokens = estimateTokens(fullMessages.map((m) => m.content).join("\n"));
 
+  const configured: Record<ProviderId, boolean> = {
+    sandbox: true,
+    openrouter: Boolean(process.env.OPENROUTER_API_KEY),
+    xai: Boolean(process.env.XAI_API_KEY),
+    anthropic: Boolean(process.env.ANTHROPIC_API_KEY),
+    openai: Boolean(process.env.OPENAI_API_KEY),
+  };
+
+  const chain = resolveFailoverChain(model.provider, configured);
+
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
       const startMs = Date.now();
       let ttftMs = 0;
       let outputText = "";
       let simulated = false;
+      let usedProvider: ProviderId = chain[0] ?? "sandbox";
+      let failoverNote: string | undefined;
 
       const emitDelta = (chunk: string) => {
         if (!ttftMs) ttftMs = Math.max(1, Date.now() - startMs);
@@ -217,70 +241,81 @@ export async function POST(req: NextRequest) {
       };
 
       try {
-        const openRouterKey = process.env.OPENROUTER_API_KEY;
-        const xaiKey = process.env.XAI_API_KEY;
-        const anthropicKey = process.env.ANTHROPIC_API_KEY;
-        const openaiKey = process.env.OPENAI_API_KEY;
-
-        if (model.provider === "openrouter" && openRouterKey) {
-          const upstreamId = model.id.replace(/^openrouter\//, "");
-          await streamOpenAiCompatible(
-            "https://openrouter.ai/api/v1/chat/completions",
-            openRouterKey,
-            upstreamId,
-            fullMessages,
-            temperature,
-            maxTokens,
-            {
-              "HTTP-Referer": process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000",
-              "X-Title": "Nexus LLM Workbench",
-            },
-            emitDelta
-          );
-        } else if (model.provider === "xai" && xaiKey) {
-          const upstreamId = model.id.replace(/^xai\//, "");
-          await streamOpenAiCompatible(
-            "https://api.x.ai/v1/chat/completions",
-            xaiKey,
-            upstreamId,
-            fullMessages,
-            temperature,
-            maxTokens,
-            {},
-            emitDelta
-          );
-        } else if (model.provider === "openai" && openaiKey) {
-          const upstreamId = model.id.replace(/^openai\//, "");
-          await streamOpenAiCompatible(
-            "https://api.openai.com/v1/chat/completions",
-            openaiKey,
-            upstreamId,
-            fullMessages,
-            temperature,
-            maxTokens,
-            {},
-            emitDelta
-          );
-        } else if (model.provider === "anthropic" && anthropicKey) {
-          const upstreamId = model.id.replace(/^anthropic\//, "");
-          await streamAnthropic(
-            anthropicKey,
-            upstreamId,
-            systemPrompt,
-            fullMessages,
-            temperature,
-            maxTokens,
-            emitDelta
-          );
-        } else {
-          // Zero-key fallback / Sandbox streaming simulator
-          simulated = true;
-          const text = buildSandboxResponse(lastUserPrompt, model, systemPrompt);
-          const tokens = text.split(/(\s+)/);
-          for (const tok of tokens) {
-            emitDelta(tok);
-            await new Promise((r) => setTimeout(r, 14));
+        let succeeded = false;
+        for (const provider of chain) {
+          usedProvider = provider;
+          if (provider === "sandbox") {
+            simulated = true;
+            const text = buildSandboxResponse(lastUserPrompt, model, systemPrompt, failoverNote);
+            for (const tok of text.split(/(\s+)/)) {
+              emitDelta(tok);
+              await new Promise((r) => setTimeout(r, 12));
+            }
+            recordProviderSuccess("sandbox", Date.now() - startMs);
+            succeeded = true;
+            break;
           }
+
+          try {
+            const upstreamId = model.id.replace(/^(openrouter|xai|anthropic|openai)\//, "");
+            if (provider === "openrouter" && process.env.OPENROUTER_API_KEY) {
+              await streamOpenAiCompatible(
+                "https://openrouter.ai/api/v1/chat/completions",
+                process.env.OPENROUTER_API_KEY,
+                model.provider === "openrouter" ? upstreamId : "openai/gpt-4o-mini",
+                fullMessages,
+                temperature,
+                maxTokens,
+                {
+                  "HTTP-Referer": process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000",
+                  "X-Title": "Nexus LLM Workbench",
+                },
+                emitDelta
+              );
+            } else if (provider === "xai" && process.env.XAI_API_KEY) {
+              await streamOpenAiCompatible(
+                "https://api.x.ai/v1/chat/completions",
+                process.env.XAI_API_KEY,
+                model.provider === "xai" ? upstreamId : "grok-3-mini",
+                fullMessages,
+                temperature,
+                maxTokens,
+                {},
+                emitDelta
+              );
+            } else if (provider === "openai" && process.env.OPENAI_API_KEY) {
+              await streamOpenAiCompatible(
+                "https://api.openai.com/v1/chat/completions",
+                process.env.OPENAI_API_KEY,
+                model.provider === "openai" ? upstreamId : "gpt-4.1",
+                fullMessages,
+                temperature,
+                maxTokens,
+                {},
+                emitDelta
+              );
+            } else if (provider === "anthropic" && process.env.ANTHROPIC_API_KEY) {
+              await streamAnthropic(
+                process.env.ANTHROPIC_API_KEY,
+                model.provider === "anthropic" ? upstreamId : "claude-sonnet-4-20250514",
+                systemPrompt,
+                fullMessages,
+                temperature,
+                maxTokens,
+                emitDelta
+              );
+            }
+            recordProviderSuccess(provider, Date.now() - startMs);
+            succeeded = true;
+            break;
+          } catch (providerErr) {
+            recordProviderFailure(provider);
+            failoverNote = `Provider '${provider}' failed (${providerErr instanceof Error ? providerErr.message.slice(0, 60) : "upstream error"}); routed via failover chain.`;
+          }
+        }
+
+        if (!succeeded) {
+          throw new Error("All providers in failover chain failed");
         }
 
         const totalMs = Math.max(1, Date.now() - startMs);
@@ -295,6 +330,7 @@ export async function POST(req: NextRequest) {
               tokensPerSec: computeTokensPerSecond(completionTokens, totalMs),
               estimatedCostUsd: simulated ? 0 : estimateCostUsd(promptTokens, completionTokens, model),
               simulated,
+              routedProvider: usedProvider,
             },
           })
         );

@@ -1,6 +1,6 @@
 {
   "name": "nexus-llm-workbench",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "private": true,
   "description": "Multi-model AI chat workbench & side-by-side LLM Arena built with Next.js 15, React 19, TypeScript, and SSE streaming",
   "scripts": {
