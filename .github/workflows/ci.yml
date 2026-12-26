@@ -1,0 +1,43 @@
+name: CI — Install & Verify TypeScript
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Secret & Privacy Guard
+        run: |
+          python3 - <<'EOF'
+          import pathlib, re, sys
+          bad = re.compile(r"(xai-[A-Za-z0-9_-]{12,}|sk-ant-[A-Za-z0-9_-]{12,}|AIza[0-9A-Za-z_-]{30,}|C:\\Users\\progr)", re.I)
+          for p in pathlib.Path(".").rglob("*"):
+              if not p.is_file() or ".git" in p.parts or "node_modules" in p.parts:
+                  continue
+              if p.name == "package-lock.json":
+                  continue
+              txt = p.read_text(encoding="utf-8", errors="ignore")
+              if bad.search(txt):
+                  print(f"SECRET VIOLATION in {p}")
+                  sys.exit(1)
+          print("Zero secrets or private paths detected.")
+          EOF
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: "npm"
+      - name: Install dependencies
+        run: npm ci
+      - name: TypeScript type check
+        run: npx tsc --noEmit
