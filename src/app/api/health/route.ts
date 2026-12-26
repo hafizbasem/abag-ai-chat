@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getRouterHealthSnapshot } from "@/lib/router";
 
 export const runtime = "nodejs";
 
@@ -6,7 +7,7 @@ export async function GET() {
   return NextResponse.json({
     ok: true,
     service: "nexus-llm-workbench",
-    version: "2.0.0",
+    version: "2.5.0",
     timestamp: new Date().toISOString(),
     providers: {
       sandbox: true,
@@ -15,5 +16,6 @@ export async function GET() {
       anthropic: Boolean(process.env.ANTHROPIC_API_KEY),
       openai: Boolean(process.env.OPENAI_API_KEY),
     },
+    circuits: getRouterHealthSnapshot(),
   });
 }

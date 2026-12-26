@@ -1,13 +1,14 @@
 <div align="center">
 
-# Nexus LLM Workbench v2.0
+<img src="docs/assets/hero.svg" alt="Nexus LLM Workbench v2.5 — Multi-Model Streaming Studio, Arena & Eval Harness" width="100%" />
 
-**Multi-model AI chat studio & side-by-side LLM Arena built with Next.js 15, React 19, TypeScript (strict), Tailwind CSS v4, true Server-Sent Events (SSE) streaming, live token/cost telemetry, and zero-key Sandbox Mode.**
+<br />
 
 [![CI Build & Tests](https://github.com/hafizbasem/nexus-llm-workbench/actions/workflows/ci.yml/badge.svg)](https://github.com/hafizbasem/nexus-llm-workbench/actions/workflows/ci.yml)
+[![Release v2.5.0](https://img.shields.io/badge/Release-v2.5.0-F97316?style=for-the-badge)](https://github.com/hafizbasem/nexus-llm-workbench/releases/latest)
 [![Next.js 15](https://img.shields.io/badge/Next.js-15-000000?style=for-the-badge&logo=nextdotjs&logoColor=white)](https://nextjs.org/)
-[![React 19](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev/)
-[![TypeScript Strict](https://img.shields.io/badge/TypeScript-Strict-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![TypeScript Strict](https://img.shields.io/badge/TypeScript-Strict-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](tsconfig.json)
+[![OpenAPI 3.1](https://img.shields.io/badge/OpenAPI-3.1-38BDF8?style=for-the-badge)](src/app/api/openapi/route.ts)
 [![Docker Ready](https://img.shields.io/badge/Docker-Standalone-2496ED?style=for-the-badge&logo=docker&logoColor=white)](Dockerfile)
 [![License: MIT](https://img.shields.io/badge/License-MIT-22C55E?style=for-the-badge)](LICENSE)
 
@@ -15,32 +16,47 @@
 
 ---
 
-## Key Features
+## Why Nexus LLM Workbench?
 
-| Feature | Details |
-| :--- | :--- |
-| **True SSE Streaming Multi-Provider Router** | Unified `/api/chat` streaming adapter supporting **OpenRouter**, **xAI Grok**, **Anthropic Claude**, and **OpenAI** over native `text/event-stream` |
-| **Side-by-Side Model Arena** | Stream two models in parallel on the exact same prompt, compare **TTFT latency**, **tokens/sec**, and **USD cost**, and vote on the winner |
-| **Zero-Key Sandbox Mode** | Works immediately out of the box with built-in streaming simulation models — no API key needed to evaluate the UI, Arena, or telemetry |
-| **8 Engineered System Prompt Presets** | Instant switching between Systems Architect, Staff Code Reviewer, AppSec Auditor, Pure-Rust Engineer, SQL Optimizer, Deep Researcher, Tech Writer & General |
-| **Live Token & Cost Telemetry** | Per-turn prompt/completion token counts, time-to-first-token (`TTFT`), throughput (`tok/s`), and real model-priced USD cost estimation |
-| **Conversation Management & Portability** | Local persistence, instant `Ctrl+K` search, `.md` Markdown export, and full `.json` backup/restore |
-| **Production Infrastructure** | Strict TypeScript (`tsc --noEmit`), standalone multi-stage `Dockerfile`, `docker-compose.yml`, `/api/health`, `/api/models`, and automated GitHub Actions CI |
+Most open-source LLM UIs require heavy Python/Docker database stacks just to test two prompts side-by-side or evaluate model latency. **Nexus LLM Workbench** delivers a **single-container, strict-TypeScript Next.js 15 engineering workstation** with true SSE streaming, a parallel **Side-by-Side Model Arena**, an **Automated Multi-Model Eval Harness**, a **Circuit-Breaker Failover Router**, and **OpenAPI 3.1** endpoints — running in **Zero-Key Sandbox Mode** in under 5 seconds.
+
+### Comparison Matrix
+
+| Capability | Nexus LLM Workbench v2.5 | Generic Chat Wrapper | Heavy Self-Hosted WebUI |
+| :--- | :---: | :---: | :---: |
+| **True Multi-Provider SSE (`OpenRouter / xAI / Claude / OpenAI`)** | ✅ Native `ReadableStream` | ⚠️ Single vendor | ✅ Requires backend DB |
+| **Parallel Side-by-Side Model Arena + Winner Voting** | ✅ Built-in | ❌ No | ⚠️ Plugin / extra setup |
+| **Automated Multi-Model Eval Harness (`/api/eval`)** | ✅ Built-in Rubric Grader | ❌ No | ❌ Separate tool |
+| **Circuit-Breaker Failover Router (`router.ts`)** | ✅ 3-Strike + 60s Cooldown | ❌ No | ⚠️ Manual config |
+| **TTFT, Tokens/Sec & Real USD Cost Telemetry** | ✅ Every turn | ❌ No | ⚠️ Partial |
+| **Zero-Key Instant Sandbox Mode** | ✅ Runs in 5 seconds | ❌ Fails without key | ❌ Requires auth + keys |
+| **OpenAPI 3.1 Spec (`/api/openapi`) & Standalone Docker** | ✅ Built-in | ❌ No | ⚠️ Heavy image |
 
 ---
 
-## Architecture
+## Architecture & Core Subsystems
 
-```mermaid
-flowchart LR
-    UI["React 19 Workbench<br/>(Single Chat & Side-by-Side Arena)"] -->|POST /api/chat| SSE["Next.js 15 SSE Stream Router"]
-    SSE -->|OPENROUTER_API_KEY| OR["OpenRouter"]
-    SSE -->|XAI_API_KEY| XAI["xAI Grok"]
-    SSE -->|ANTHROPIC_API_KEY| ANT["Anthropic Claude"]
-    SSE -->|OPENAI_API_KEY| OAI["OpenAI"]
-    SSE -->|No key set| SB["Built-in Sandbox Simulator"]
-    UI -->|GET /api/health| H["Provider Readiness API"]
-```
+> Full deep-dive: [**docs/ARCHITECTURE.md**](docs/ARCHITECTURE.md)
+
+| Subsystem | File | Responsibility |
+| :--- | :--- | :--- |
+| **SSE Stream Gateway** | [`src/app/api/chat/route.ts`](src/app/api/chat/route.ts) | Streams live deltas across OpenRouter, xAI, Anthropic, OpenAI, and Sandbox with TTFT & throughput metrics |
+| **Failover & Circuit Router** | [`src/lib/router.ts`](src/lib/router.ts) | Tracks per-provider failure streaks, opens circuit breakers on outages, and resolves healthy failover chains |
+| **Automated Eval Harness** | [`src/lib/evals.ts`](src/lib/evals.ts) & [`src/app/api/eval/route.ts`](src/app/api/eval/route.ts) | Benchmarks models across Architecture, Security, JSON Schema, and Reasoning suites with ranked scoreboards |
+| **OpenAPI 3.1 & Health API** | [`src/app/api/openapi/route.ts`](src/app/api/openapi/route.ts) & [`src/app/api/health/route.ts`](src/app/api/health/route.ts) | Machine-readable API spec + boolean provider readiness & circuit telemetry |
+| **Interactive Workbench UI** | [`src/components/Workbench.tsx`](src/components/Workbench.tsx) | Single Chat, Side-by-Side Arena, Batch Eval Runner, 8 Prompt Presets, `Ctrl+K` Search, `.md` & `.json` export |
+
+---
+
+## REST & SSE API Reference
+
+| Endpoint | Method | Description |
+| :--- | :---: | :--- |
+| `/api/chat` | `POST` | Server-Sent Events stream (`delta`, `done` with TTFT/tok-s/cost, `error`) |
+| `/api/eval` | `POST` | Run automated evaluation suite across selected models and return ranked leaderboard |
+| `/api/models` | `GET` | Return model catalog with context windows, $/1M pricing, and readiness flags |
+| `/api/health` | `GET` | Live service health, provider configuration booleans, and circuit-breaker state |
+| `/api/openapi` | `GET` | Full **OpenAPI 3.1.0** JSON schema |
 
 ---
 
@@ -50,26 +66,23 @@ flowchart LR
 git clone https://github.com/hafizbasem/nexus-llm-workbench.git
 cd nexus-llm-workbench
 npm ci
-cp .env.example .env.local   # Optional: add provider keys, or run immediately in Sandbox Mode
+cp .env.example .env.local   # Optional: add API keys, or evaluate immediately in Zero-Key Sandbox Mode
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000).
-
-### Docker Deployment
+### Docker Production Deployment
 
 ```bash
 docker compose up --build
+# Open http://localhost:3000 · API Spec: http://localhost:3000/api/openapi
 ```
 
----
-
-## Verification
+### Verification Suite
 
 ```bash
 npm run typecheck   # Strict tsc --noEmit
-npm test            # Node native test runner
-npm run build       # Production Next.js standalone build
+npm test            # Automated Node test runner
+npm run build       # Standalone Next.js 15 production build
 ```
 
 ---
