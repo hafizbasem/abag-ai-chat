@@ -4,8 +4,9 @@
 
 <br />
 
+[![Live Playground](https://img.shields.io/badge/Live_Playground-GitHub_Pages-0EA5E9?style=for-the-badge&logo=githubpages&logoColor=white)](https://hafizbasem.github.io/nexus-llm-workbench/)
 [![CI Build & Tests](https://github.com/hafizbasem/nexus-llm-workbench/actions/workflows/ci.yml/badge.svg)](https://github.com/hafizbasem/nexus-llm-workbench/actions/workflows/ci.yml)
-[![Release v2.5.0](https://img.shields.io/badge/Release-v2.5.0-F97316?style=for-the-badge)](https://github.com/hafizbasem/nexus-llm-workbench/releases/latest)
+[![Release v3.0.0](https://img.shields.io/badge/Release-v3.0.0-F97316?style=for-the-badge)](https://github.com/hafizbasem/nexus-llm-workbench/releases/latest)
 [![Next.js 15](https://img.shields.io/badge/Next.js-15-000000?style=for-the-badge&logo=nextdotjs&logoColor=white)](https://nextjs.org/)
 [![TypeScript Strict](https://img.shields.io/badge/TypeScript-Strict-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](tsconfig.json)
 [![OpenAPI 3.1](https://img.shields.io/badge/OpenAPI-3.1-38BDF8?style=for-the-badge)](src/app/api/openapi/route.ts)
